@@ -163,11 +163,11 @@ Validation failures return 400. Missing resources return 404. A conflicting key 
 
 **Account lock order.** Sorting all affected UUIDs before acquiring account locks gives opposite-direction transfers the same acquisition order. Contention on a hot wallet deliberately serializes its writes. The journal and both projections share the same transaction. [LedgerService.java](src/main/java/io/ledgercore/application/LedgerService.java)
 
-![LedgerService source showing sorted account locks and journal projection](docs/assets/code/lock-order.png)
+![IntelliJ IDEA showing how LedgerService locks the accounts before posting a transfer](docs/assets/code/lock-order.png)
 
 **Outbox claim.** Workers use one bounded update with `FOR UPDATE SKIP LOCKED`. The database commits the claim before the send starts. A publisher with an expired lease can still produce a duplicate, so the consumer deduplicates by event ID. [OutboxRepository.java](src/main/java/io/ledgercore/infrastructure/OutboxRepository.java)
 
-![OutboxRepository source showing the bounded SQL claim](docs/assets/code/outbox-claim.png)
+![IntelliJ IDEA showing the bounded SQL claim in OutboxRepository](docs/assets/code/outbox-claim.png)
 
 Read the [architecture decisions](docs/adr/README.md) for lock order, accounting invariants, replay behavior and delivery guarantees. See the [event contract](docs/api/events.md) for Kafka schemas and retry behavior.
 

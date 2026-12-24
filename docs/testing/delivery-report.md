@@ -26,7 +26,7 @@ Maven passed Checkstyle, ArchUnit, OpenAPI validation, JaCoCo and Javadoc with D
 
 The concurrent scenarios cover 64 limited-funds debits, 40 simultaneous same-key requests, 60 opposing transfers, 30 reversal attempts, and races between capture, release and expiry. The fixed-seed scenario generated 220 steps across two currencies. Assertions checked stored journal cardinality, balances, active reservations and reconciliation. The outbox suite injected an acknowledgement followed by a database failure and verified a single audit effect on redelivery.
 
-Three source Mermaid diagrams parsed successfully. The two code screenshots were rendered from the actual Java lines and inspected. A JSON Schema validator accepted real PostgreSQL samples for all three event types. The final run logs, XML reports and coverage files are stored in the ignored `test-reports/` directory on the workstation. The repository includes the scripts and workflow to reproduce them.
+Three source Mermaid diagrams parsed successfully. The two code screenshots were captured in IntelliJ IDEA and inspected. A JSON Schema validator accepted real PostgreSQL samples for all three event types. The final run logs, XML reports and coverage files are stored in the ignored `test-reports/` directory on the workstation. The repository includes the scripts and workflow to reproduce them.
 
 ## Workstation verification
 
