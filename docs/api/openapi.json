@@ -1,0 +1,1834 @@
+{
+  "openapi": "3.0.3",
+  "info": {
+    "title": "LedgerCore",
+    "version": "0.1.0",
+    "description": "A transactional double-entry ledger. Amounts are whole minor units. USD and EUR use two decimal places, JPY uses zero, and KWD uses three. This local API models one shared ledger and accepts separately configured client and administrator bearer tokens."
+  },
+  "servers": [
+    {
+      "url": "http://localhost:8080",
+      "description": "Local Compose application"
+    }
+  ],
+  "security": [
+    {
+      "clientToken": []
+    }
+  ],
+  "paths": {
+    "/api/v1/accounts": {
+      "post": {
+        "operationId": "createWallet",
+        "summary": "Create a zero-balance wallet",
+        "tags": [
+          "Accounts"
+        ],
+        "responses": {
+          "201": {
+            "description": "Wallet created.",
+            "headers": {
+              "X-Request-Id": {
+                "description": "Correlation UUID for this HTTP request. Returned for rejected requests as well.",
+                "schema": {
+                  "type": "string",
+                  "format": "uuid",
+                  "example": "4d56c38a-ff7b-4c91-83e0-2c8da4606720"
+                }
+              },
+              "Location": {
+                "description": "Relative URI of the created resource.",
+                "schema": {
+                  "type": "string",
+                  "format": "uri-reference"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Wallet"
+                },
+                "example": {
+                  "id": "4d56c38a-ff7b-4c91-83e0-2c8da4606720",
+                  "currency": "USD",
+                  "status": "ACTIVE",
+                  "postedMinor": 0,
+                  "heldMinor": 0,
+                  "availableMinor": 0
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/Problem400"
+          },
+          "401": {
+            "$ref": "#/components/responses/Problem401"
+          },
+          "500": {
+            "$ref": "#/components/responses/Problem500"
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/NewWallet"
+              },
+              "example": {
+                "currency": "USD"
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/accounts/{id}": {
+      "parameters": [
+        {
+          "$ref": "#/components/parameters/Id"
+        }
+      ],
+      "get": {
+        "operationId": "getWallet",
+        "summary": "Get posted, held, and available funds",
+        "tags": [
+          "Accounts"
+        ],
+        "responses": {
+          "200": {
+            "description": "Current wallet projection.",
+            "headers": {
+              "X-Request-Id": {
+                "description": "Correlation UUID for this HTTP request. Returned for rejected requests as well.",
+                "schema": {
+                  "type": "string",
+                  "format": "uuid",
+                  "example": "4d56c38a-ff7b-4c91-83e0-2c8da4606720"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Wallet"
+                },
+                "example": {
+                  "id": "4d56c38a-ff7b-4c91-83e0-2c8da4606720",
+                  "currency": "USD",
+                  "status": "ACTIVE",
+                  "postedMinor": 7500,
+                  "heldMinor": 1000,
+                  "availableMinor": 6500
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/Problem400"
+          },
+          "401": {
+            "$ref": "#/components/responses/Problem401"
+          },
+          "404": {
+            "$ref": "#/components/responses/Problem404"
+          },
+          "500": {
+            "$ref": "#/components/responses/Problem500"
+          }
+        }
+      }
+    },
+    "/api/v1/accounts/{id}/entries": {
+      "parameters": [
+        {
+          "$ref": "#/components/parameters/Id"
+        }
+      ],
+      "get": {
+        "operationId": "getHistory",
+        "summary": "List entries in descending sequence order",
+        "tags": [
+          "Accounts"
+        ],
+        "responses": {
+          "200": {
+            "description": "History page.",
+            "headers": {
+              "X-Request-Id": {
+                "description": "Correlation UUID for this HTTP request. Returned for rejected requests as well.",
+                "schema": {
+                  "type": "string",
+                  "format": "uuid",
+                  "example": "4d56c38a-ff7b-4c91-83e0-2c8da4606720"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HistoryPage"
+                },
+                "example": {
+                  "entries": [
+                    {
+                      "sequence": 8,
+                      "journalId": "cc76710e-95e3-4c14-8c57-eb66d75dede0",
+                      "side": "DEBIT",
+                      "amountMinor": 2500,
+                      "currency": "USD"
+                    }
+                  ],
+                  "nextBefore": 8
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/Problem400"
+          },
+          "401": {
+            "$ref": "#/components/responses/Problem401"
+          },
+          "404": {
+            "$ref": "#/components/responses/Problem404"
+          },
+          "500": {
+            "$ref": "#/components/responses/Problem500"
+          }
+        },
+        "parameters": [
+          {
+            "name": "before",
+            "in": "query",
+            "description": "Exclusive sequence bound obtained from nextBefore.",
+            "schema": {
+              "type": "integer",
+              "format": "int64",
+              "minimum": 1
+            }
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "default": 25,
+              "minimum": 1,
+              "maximum": 100
+            }
+          }
+        ]
+      }
+    },
+    "/api/v1/fundings": {
+      "post": {
+        "operationId": "fundDemoWallet",
+        "summary": "Post demo funding against a clearing account",
+        "tags": [
+          "Administration"
+        ],
+        "responses": {
+          "201": {
+            "description": "Funding journal posted or replayed.",
+            "headers": {
+              "X-Request-Id": {
+                "description": "Correlation UUID for this HTTP request. Returned for rejected requests as well.",
+                "schema": {
+                  "type": "string",
+                  "format": "uuid",
+                  "example": "4d56c38a-ff7b-4c91-83e0-2c8da4606720"
+                }
+              },
+              "Location": {
+                "description": "Relative URI of the created resource.",
+                "schema": {
+                  "type": "string",
+                  "format": "uri-reference"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Transaction"
+                },
+                "example": {
+                  "id": "cc76710e-95e3-4c14-8c57-eb66d75dede0",
+                  "type": "FUNDING",
+                  "occurredAt": "2026-12-25T12:00:00Z",
+                  "requestId": "d031f19f-9728-44e8-a5a9-57f66ab32ef8",
+                  "reverses": null,
+                  "entries": [
+                    {
+                      "accountId": "00000000-0000-0000-0000-000000000001",
+                      "side": "DEBIT",
+                      "currency": "USD",
+                      "amountMinor": 10000
+                    },
+                    {
+                      "accountId": "4d56c38a-ff7b-4c91-83e0-2c8da4606720",
+                      "side": "CREDIT",
+                      "currency": "USD",
+                      "amountMinor": 10000
+                    }
+                  ]
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/Problem400"
+          },
+          "401": {
+            "$ref": "#/components/responses/Problem401"
+          },
+          "403": {
+            "$ref": "#/components/responses/Problem403"
+          },
+          "404": {
+            "$ref": "#/components/responses/Problem404"
+          },
+          "409": {
+            "$ref": "#/components/responses/Problem409"
+          },
+          "500": {
+            "$ref": "#/components/responses/Problem500"
+          }
+        },
+        "description": "Available with the demo profile and an administrator bearer token.",
+        "security": [
+          {
+            "adminToken": []
+          }
+        ],
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/IdempotencyKey"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/Funding"
+              },
+              "example": {
+                "accountId": "4d56c38a-ff7b-4c91-83e0-2c8da4606720",
+                "amountMinor": 10000,
+                "currency": "USD"
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/transfers": {
+      "post": {
+        "operationId": "postTransfer",
+        "summary": "Post an atomic transfer between distinct wallets",
+        "tags": [
+          "Transactions"
+        ],
+        "responses": {
+          "201": {
+            "description": "Transfer journal posted or replayed.",
+            "headers": {
+              "X-Request-Id": {
+                "description": "Correlation UUID for this HTTP request. Returned for rejected requests as well.",
+                "schema": {
+                  "type": "string",
+                  "format": "uuid",
+                  "example": "4d56c38a-ff7b-4c91-83e0-2c8da4606720"
+                }
+              },
+              "Location": {
+                "description": "Relative URI of the created resource.",
+                "schema": {
+                  "type": "string",
+                  "format": "uri-reference"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Transaction"
+                },
+                "example": {
+                  "id": "cc76710e-95e3-4c14-8c57-eb66d75dede0",
+                  "type": "TRANSFER",
+                  "occurredAt": "2026-12-25T12:00:00Z",
+                  "requestId": "d031f19f-9728-44e8-a5a9-57f66ab32ef8",
+                  "reverses": null,
+                  "entries": [
+                    {
+                      "accountId": "4d56c38a-ff7b-4c91-83e0-2c8da4606720",
+                      "side": "DEBIT",
+                      "currency": "USD",
+                      "amountMinor": 2500
+                    },
+                    {
+                      "accountId": "5f3360ca-fb76-46be-9d6b-cac2407f0002",
+                      "side": "CREDIT",
+                      "currency": "USD",
+                      "amountMinor": 2500
+                    }
+                  ]
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/Problem400"
+          },
+          "401": {
+            "$ref": "#/components/responses/Problem401"
+          },
+          "404": {
+            "$ref": "#/components/responses/Problem404"
+          },
+          "409": {
+            "$ref": "#/components/responses/Problem409"
+          },
+          "422": {
+            "$ref": "#/components/responses/Problem422"
+          },
+          "500": {
+            "$ref": "#/components/responses/Problem500"
+          }
+        },
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/IdempotencyKey"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/Transfer"
+              },
+              "example": {
+                "fromAccountId": "4d56c38a-ff7b-4c91-83e0-2c8da4606720",
+                "toAccountId": "5f3360ca-fb76-46be-9d6b-cac2407f0002",
+                "amountMinor": 2500,
+                "currency": "USD"
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/transactions/{id}": {
+      "parameters": [
+        {
+          "$ref": "#/components/parameters/Id"
+        }
+      ],
+      "get": {
+        "operationId": "getTransaction",
+        "summary": "Get a posted journal and its accounting entries",
+        "tags": [
+          "Transactions"
+        ],
+        "responses": {
+          "200": {
+            "description": "Committed journal.",
+            "headers": {
+              "X-Request-Id": {
+                "description": "Correlation UUID for this HTTP request. Returned for rejected requests as well.",
+                "schema": {
+                  "type": "string",
+                  "format": "uuid",
+                  "example": "4d56c38a-ff7b-4c91-83e0-2c8da4606720"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Transaction"
+                },
+                "example": {
+                  "id": "cc76710e-95e3-4c14-8c57-eb66d75dede0",
+                  "type": "TRANSFER",
+                  "occurredAt": "2026-12-25T12:00:00Z",
+                  "requestId": "d031f19f-9728-44e8-a5a9-57f66ab32ef8",
+                  "reverses": null,
+                  "entries": [
+                    {
+                      "accountId": "4d56c38a-ff7b-4c91-83e0-2c8da4606720",
+                      "side": "DEBIT",
+                      "currency": "USD",
+                      "amountMinor": 2500
+                    },
+                    {
+                      "accountId": "5f3360ca-fb76-46be-9d6b-cac2407f0002",
+                      "side": "CREDIT",
+                      "currency": "USD",
+                      "amountMinor": 2500
+                    }
+                  ]
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/Problem400"
+          },
+          "401": {
+            "$ref": "#/components/responses/Problem401"
+          },
+          "404": {
+            "$ref": "#/components/responses/Problem404"
+          },
+          "500": {
+            "$ref": "#/components/responses/Problem500"
+          }
+        }
+      }
+    },
+    "/api/v1/transactions/{id}/reversals": {
+      "parameters": [
+        {
+          "$ref": "#/components/parameters/Id"
+        },
+        {
+          "$ref": "#/components/parameters/IdempotencyKey"
+        }
+      ],
+      "post": {
+        "operationId": "reverseTransaction",
+        "summary": "Post a full linked reversal when balances cover it",
+        "tags": [
+          "Transactions"
+        ],
+        "responses": {
+          "201": {
+            "description": "Reversal journal posted or replayed.",
+            "headers": {
+              "X-Request-Id": {
+                "description": "Correlation UUID for this HTTP request. Returned for rejected requests as well.",
+                "schema": {
+                  "type": "string",
+                  "format": "uuid",
+                  "example": "4d56c38a-ff7b-4c91-83e0-2c8da4606720"
+                }
+              },
+              "Location": {
+                "description": "Relative URI of the created resource.",
+                "schema": {
+                  "type": "string",
+                  "format": "uri-reference"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Transaction"
+                },
+                "example": {
+                  "id": "5f3360ca-fb76-46be-9d6b-cac2407f0002",
+                  "type": "REVERSAL",
+                  "occurredAt": "2026-12-25T12:00:00Z",
+                  "requestId": "d031f19f-9728-44e8-a5a9-57f66ab32ef8",
+                  "reverses": "cc76710e-95e3-4c14-8c57-eb66d75dede0",
+                  "entries": [
+                    {
+                      "accountId": "4d56c38a-ff7b-4c91-83e0-2c8da4606720",
+                      "side": "CREDIT",
+                      "currency": "USD",
+                      "amountMinor": 2500
+                    },
+                    {
+                      "accountId": "5f3360ca-fb76-46be-9d6b-cac2407f0002",
+                      "side": "DEBIT",
+                      "currency": "USD",
+                      "amountMinor": 2500
+                    }
+                  ]
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/Problem400"
+          },
+          "401": {
+            "$ref": "#/components/responses/Problem401"
+          },
+          "404": {
+            "$ref": "#/components/responses/Problem404"
+          },
+          "409": {
+            "$ref": "#/components/responses/Problem409"
+          },
+          "422": {
+            "$ref": "#/components/responses/Problem422"
+          },
+          "500": {
+            "$ref": "#/components/responses/Problem500"
+          }
+        }
+      }
+    },
+    "/api/v1/holds": {
+      "post": {
+        "operationId": "placeHold",
+        "summary": "Reserve available wallet funds until the exclusive expiry",
+        "tags": [
+          "Holds"
+        ],
+        "responses": {
+          "201": {
+            "description": "Reservation created or replayed.",
+            "headers": {
+              "X-Request-Id": {
+                "description": "Correlation UUID for this HTTP request. Returned for rejected requests as well.",
+                "schema": {
+                  "type": "string",
+                  "format": "uuid",
+                  "example": "4d56c38a-ff7b-4c91-83e0-2c8da4606720"
+                }
+              },
+              "Location": {
+                "description": "Relative URI of the created resource.",
+                "schema": {
+                  "type": "string",
+                  "format": "uri-reference"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Hold"
+                },
+                "example": {
+                  "id": "134ca31e-52ec-4ecf-b4df-740b1d58250e",
+                  "accountId": "4d56c38a-ff7b-4c91-83e0-2c8da4606720",
+                  "currency": "USD",
+                  "amountMinor": 1000,
+                  "remainingMinor": 1000,
+                  "status": "ACTIVE",
+                  "expiresAt": "2026-12-26T12:00:00Z",
+                  "captureId": null
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/Problem400"
+          },
+          "401": {
+            "$ref": "#/components/responses/Problem401"
+          },
+          "404": {
+            "$ref": "#/components/responses/Problem404"
+          },
+          "409": {
+            "$ref": "#/components/responses/Problem409"
+          },
+          "422": {
+            "$ref": "#/components/responses/Problem422"
+          },
+          "500": {
+            "$ref": "#/components/responses/Problem500"
+          }
+        },
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/IdempotencyKey"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PlaceHold"
+              },
+              "example": {
+                "accountId": "4d56c38a-ff7b-4c91-83e0-2c8da4606720",
+                "amountMinor": 1000,
+                "currency": "USD",
+                "expiresAt": "2026-12-26T12:00:00Z"
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/holds/{id}": {
+      "parameters": [
+        {
+          "$ref": "#/components/parameters/Id"
+        }
+      ],
+      "get": {
+        "operationId": "getHold",
+        "summary": "Get a caller-owned reservation",
+        "tags": [
+          "Holds"
+        ],
+        "responses": {
+          "200": {
+            "description": "Reservation state.",
+            "headers": {
+              "X-Request-Id": {
+                "description": "Correlation UUID for this HTTP request. Returned for rejected requests as well.",
+                "schema": {
+                  "type": "string",
+                  "format": "uuid",
+                  "example": "4d56c38a-ff7b-4c91-83e0-2c8da4606720"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Hold"
+                },
+                "example": {
+                  "id": "134ca31e-52ec-4ecf-b4df-740b1d58250e",
+                  "accountId": "4d56c38a-ff7b-4c91-83e0-2c8da4606720",
+                  "currency": "USD",
+                  "amountMinor": 1000,
+                  "remainingMinor": 1000,
+                  "status": "ACTIVE",
+                  "expiresAt": "2026-12-26T12:00:00Z",
+                  "captureId": null
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/Problem400"
+          },
+          "401": {
+            "$ref": "#/components/responses/Problem401"
+          },
+          "404": {
+            "$ref": "#/components/responses/Problem404"
+          },
+          "500": {
+            "$ref": "#/components/responses/Problem500"
+          }
+        }
+      }
+    },
+    "/api/v1/holds/{id}/capture": {
+      "parameters": [
+        {
+          "$ref": "#/components/parameters/Id"
+        },
+        {
+          "$ref": "#/components/parameters/IdempotencyKey"
+        }
+      ],
+      "post": {
+        "operationId": "captureHold",
+        "summary": "Capture the whole reservation to a distinct same-currency wallet",
+        "tags": [
+          "Holds"
+        ],
+        "responses": {
+          "200": {
+            "description": "Captured reservation or original replay.",
+            "headers": {
+              "X-Request-Id": {
+                "description": "Correlation UUID for this HTTP request. Returned for rejected requests as well.",
+                "schema": {
+                  "type": "string",
+                  "format": "uuid",
+                  "example": "4d56c38a-ff7b-4c91-83e0-2c8da4606720"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Hold"
+                },
+                "example": {
+                  "id": "134ca31e-52ec-4ecf-b4df-740b1d58250e",
+                  "accountId": "4d56c38a-ff7b-4c91-83e0-2c8da4606720",
+                  "currency": "USD",
+                  "amountMinor": 1000,
+                  "remainingMinor": 0,
+                  "status": "CAPTURED",
+                  "expiresAt": "2026-12-26T12:00:00Z",
+                  "captureId": "cc76710e-95e3-4c14-8c57-eb66d75dede0"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/Problem400"
+          },
+          "401": {
+            "$ref": "#/components/responses/Problem401"
+          },
+          "404": {
+            "$ref": "#/components/responses/Problem404"
+          },
+          "409": {
+            "$ref": "#/components/responses/Problem409"
+          },
+          "422": {
+            "$ref": "#/components/responses/Problem422"
+          },
+          "500": {
+            "$ref": "#/components/responses/Problem500"
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/Capture"
+              },
+              "example": {
+                "toAccountId": "5f3360ca-fb76-46be-9d6b-cac2407f0002"
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/holds/{id}/release": {
+      "parameters": [
+        {
+          "$ref": "#/components/parameters/Id"
+        },
+        {
+          "$ref": "#/components/parameters/IdempotencyKey"
+        }
+      ],
+      "post": {
+        "operationId": "releaseHold",
+        "summary": "Release the whole reservation before expiry without posting entries",
+        "tags": [
+          "Holds"
+        ],
+        "responses": {
+          "200": {
+            "description": "Released reservation or original replay.",
+            "headers": {
+              "X-Request-Id": {
+                "description": "Correlation UUID for this HTTP request. Returned for rejected requests as well.",
+                "schema": {
+                  "type": "string",
+                  "format": "uuid",
+                  "example": "4d56c38a-ff7b-4c91-83e0-2c8da4606720"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Hold"
+                },
+                "example": {
+                  "id": "134ca31e-52ec-4ecf-b4df-740b1d58250e",
+                  "accountId": "4d56c38a-ff7b-4c91-83e0-2c8da4606720",
+                  "currency": "USD",
+                  "amountMinor": 1000,
+                  "remainingMinor": 0,
+                  "status": "RELEASED",
+                  "expiresAt": "2026-12-26T12:00:00Z",
+                  "captureId": null
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/Problem400"
+          },
+          "401": {
+            "$ref": "#/components/responses/Problem401"
+          },
+          "404": {
+            "$ref": "#/components/responses/Problem404"
+          },
+          "409": {
+            "$ref": "#/components/responses/Problem409"
+          },
+          "500": {
+            "$ref": "#/components/responses/Problem500"
+          }
+        }
+      }
+    },
+    "/api/v1/admin/reconciliation": {
+      "post": {
+        "operationId": "reconcile",
+        "summary": "Compare projections to independent journal and hold sums",
+        "tags": [
+          "Administration"
+        ],
+        "responses": {
+          "200": {
+            "description": "Read-only reconciliation results.",
+            "headers": {
+              "X-Request-Id": {
+                "description": "Correlation UUID for this HTTP request. Returned for rejected requests as well.",
+                "schema": {
+                  "type": "string",
+                  "format": "uuid",
+                  "example": "4d56c38a-ff7b-4c91-83e0-2c8da4606720"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Reconciliation"
+                },
+                "example": {
+                  "mismatchCount": 0,
+                  "mismatches": []
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Problem401"
+          },
+          "403": {
+            "$ref": "#/components/responses/Problem403"
+          },
+          "500": {
+            "$ref": "#/components/responses/Problem500"
+          }
+        },
+        "security": [
+          {
+            "adminToken": []
+          }
+        ]
+      }
+    },
+    "/actuator/health": {
+      "get": {
+        "operationId": "health",
+        "summary": "Read application health",
+        "tags": [
+          "Operations"
+        ],
+        "responses": {
+          "200": {
+            "description": "Application is healthy.",
+            "headers": {
+              "X-Request-Id": {
+                "description": "Correlation UUID for this HTTP request. Returned for rejected requests as well.",
+                "schema": {
+                  "type": "string",
+                  "format": "uuid",
+                  "example": "4d56c38a-ff7b-4c91-83e0-2c8da4606720"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Health"
+                },
+                "example": {
+                  "status": "UP"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "A reported dependency is down.",
+            "headers": {
+              "X-Request-Id": {
+                "description": "Correlation UUID for this HTTP request. Returned for rejected requests as well.",
+                "schema": {
+                  "type": "string",
+                  "format": "uuid",
+                  "example": "4d56c38a-ff7b-4c91-83e0-2c8da4606720"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Health"
+                },
+                "example": {
+                  "status": "DOWN"
+                }
+              }
+            }
+          }
+        },
+        "security": []
+      }
+    },
+    "/actuator/health/readiness": {
+      "get": {
+        "operationId": "readiness",
+        "summary": "Check HTTP process and database readiness",
+        "tags": [
+          "Operations"
+        ],
+        "responses": {
+          "200": {
+            "description": "Application is ready.",
+            "headers": {
+              "X-Request-Id": {
+                "description": "Correlation UUID for this HTTP request. Returned for rejected requests as well.",
+                "schema": {
+                  "type": "string",
+                  "format": "uuid",
+                  "example": "4d56c38a-ff7b-4c91-83e0-2c8da4606720"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Health"
+                },
+                "example": {
+                  "status": "UP"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Application is unavailable.",
+            "headers": {
+              "X-Request-Id": {
+                "description": "Correlation UUID for this HTTP request. Returned for rejected requests as well.",
+                "schema": {
+                  "type": "string",
+                  "format": "uuid",
+                  "example": "4d56c38a-ff7b-4c91-83e0-2c8da4606720"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Health"
+                },
+                "example": {
+                  "status": "OUT_OF_SERVICE"
+                }
+              }
+            }
+          }
+        },
+        "security": []
+      }
+    }
+  },
+  "components": {
+    "securitySchemes": {
+      "clientToken": {
+        "type": "http",
+        "scheme": "bearer",
+        "description": "Use the local client token. Administrator credentials also work on shared ledger endpoints."
+      },
+      "adminToken": {
+        "type": "http",
+        "scheme": "bearer",
+        "description": "Use the administrator token for this operation."
+      }
+    },
+    "parameters": {
+      "Id": {
+        "name": "id",
+        "in": "path",
+        "required": true,
+        "schema": {
+          "type": "string",
+          "format": "uuid",
+          "example": "4d56c38a-ff7b-4c91-83e0-2c8da4606720"
+        }
+      },
+      "IdempotencyKey": {
+        "name": "Idempotency-Key",
+        "in": "header",
+        "required": true,
+        "description": "Unique per authenticated scope and operation. Successful replays return the original response.",
+        "schema": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[A-Za-z0-9._:-]+$",
+          "example": "demo-transfer-20261225-1"
+        }
+      }
+    },
+    "responses": {
+      "Problem400": {
+        "description": "Invalid input or missing idempotency key.",
+        "headers": {
+          "X-Request-Id": {
+            "description": "Correlation UUID for this HTTP request. Returned for rejected requests as well.",
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "example": "4d56c38a-ff7b-4c91-83e0-2c8da4606720"
+            }
+          }
+        },
+        "content": {
+          "application/problem+json": {
+            "schema": {
+              "$ref": "#/components/schemas/Problem"
+            },
+            "example": {
+              "type": "urn:ledgercore:problem:invalid_request",
+              "title": "Bad Request",
+              "status": 400,
+              "detail": "Invalid input or missing idempotency key.",
+              "instance": "/api/v1/transfers",
+              "code": "INVALID_REQUEST",
+              "requestId": "d031f19f-9728-44e8-a5a9-57f66ab32ef8"
+            }
+          }
+        }
+      },
+      "Problem401": {
+        "description": "A valid bearer token is required.",
+        "headers": {
+          "X-Request-Id": {
+            "description": "Correlation UUID for this HTTP request. Returned for rejected requests as well.",
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "example": "4d56c38a-ff7b-4c91-83e0-2c8da4606720"
+            }
+          },
+          "WWW-Authenticate": {
+            "schema": {
+              "type": "string",
+              "example": "Bearer"
+            }
+          }
+        },
+        "content": {
+          "application/problem+json": {
+            "schema": {
+              "$ref": "#/components/schemas/Problem"
+            },
+            "example": {
+              "type": "urn:ledgercore:problem:unauthorized",
+              "title": "Unauthorized",
+              "status": 401,
+              "detail": "A valid bearer token is required.",
+              "instance": "/api/v1/transfers",
+              "code": "UNAUTHORIZED",
+              "requestId": "d031f19f-9728-44e8-a5a9-57f66ab32ef8"
+            }
+          }
+        }
+      },
+      "Problem403": {
+        "description": "Administrator credentials are required.",
+        "headers": {
+          "X-Request-Id": {
+            "description": "Correlation UUID for this HTTP request. Returned for rejected requests as well.",
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "example": "4d56c38a-ff7b-4c91-83e0-2c8da4606720"
+            }
+          }
+        },
+        "content": {
+          "application/problem+json": {
+            "schema": {
+              "$ref": "#/components/schemas/Problem"
+            },
+            "example": {
+              "type": "urn:ledgercore:problem:forbidden",
+              "title": "Forbidden",
+              "status": 403,
+              "detail": "Administrator credentials are required.",
+              "instance": "/api/v1/transfers",
+              "code": "FORBIDDEN",
+              "requestId": "d031f19f-9728-44e8-a5a9-57f66ab32ef8"
+            }
+          }
+        }
+      },
+      "Problem404": {
+        "description": "The requested resource does not exist.",
+        "headers": {
+          "X-Request-Id": {
+            "description": "Correlation UUID for this HTTP request. Returned for rejected requests as well.",
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "example": "4d56c38a-ff7b-4c91-83e0-2c8da4606720"
+            }
+          }
+        },
+        "content": {
+          "application/problem+json": {
+            "schema": {
+              "$ref": "#/components/schemas/Problem"
+            },
+            "example": {
+              "type": "urn:ledgercore:problem:not_found",
+              "title": "Not Found",
+              "status": 404,
+              "detail": "The requested resource does not exist.",
+              "instance": "/api/v1/transfers",
+              "code": "NOT_FOUND",
+              "requestId": "d031f19f-9728-44e8-a5a9-57f66ab32ef8"
+            }
+          }
+        }
+      },
+      "Problem409": {
+        "description": "The request conflicts with resource state or idempotency history.",
+        "headers": {
+          "X-Request-Id": {
+            "description": "Correlation UUID for this HTTP request. Returned for rejected requests as well.",
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "example": "4d56c38a-ff7b-4c91-83e0-2c8da4606720"
+            }
+          }
+        },
+        "content": {
+          "application/problem+json": {
+            "schema": {
+              "$ref": "#/components/schemas/Problem"
+            },
+            "example": {
+              "type": "urn:ledgercore:problem:idempotency_conflict",
+              "title": "Conflict",
+              "status": 409,
+              "detail": "The request conflicts with resource state or idempotency history.",
+              "instance": "/api/v1/transfers",
+              "code": "IDEMPOTENCY_CONFLICT",
+              "requestId": "d031f19f-9728-44e8-a5a9-57f66ab32ef8"
+            }
+          }
+        }
+      },
+      "Problem422": {
+        "description": "Available funds are insufficient.",
+        "headers": {
+          "X-Request-Id": {
+            "description": "Correlation UUID for this HTTP request. Returned for rejected requests as well.",
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "example": "4d56c38a-ff7b-4c91-83e0-2c8da4606720"
+            }
+          }
+        },
+        "content": {
+          "application/problem+json": {
+            "schema": {
+              "$ref": "#/components/schemas/Problem"
+            },
+            "example": {
+              "type": "urn:ledgercore:problem:insufficient_funds",
+              "title": "Unprocessable Entity",
+              "status": 422,
+              "detail": "Available funds are insufficient.",
+              "instance": "/api/v1/transfers",
+              "code": "INSUFFICIENT_FUNDS",
+              "requestId": "d031f19f-9728-44e8-a5a9-57f66ab32ef8"
+            }
+          }
+        }
+      },
+      "Problem500": {
+        "description": "The ledger could not complete the request.",
+        "headers": {
+          "X-Request-Id": {
+            "description": "Correlation UUID for this HTTP request. Returned for rejected requests as well.",
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "example": "4d56c38a-ff7b-4c91-83e0-2c8da4606720"
+            }
+          }
+        },
+        "content": {
+          "application/problem+json": {
+            "schema": {
+              "$ref": "#/components/schemas/Problem"
+            },
+            "example": {
+              "type": "urn:ledgercore:problem:internal_error",
+              "title": "Internal Server Error",
+              "status": 500,
+              "detail": "The ledger could not complete the request.",
+              "instance": "/api/v1/transfers",
+              "code": "INTERNAL_ERROR",
+              "requestId": "d031f19f-9728-44e8-a5a9-57f66ab32ef8"
+            }
+          }
+        }
+      }
+    },
+    "schemas": {
+      "NewWallet": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "currency"
+        ],
+        "properties": {
+          "currency": {
+            "type": "string",
+            "enum": [
+              "USD",
+              "EUR",
+              "JPY",
+              "KWD"
+            ],
+            "example": "USD"
+          }
+        }
+      },
+      "Funding": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "accountId",
+          "amountMinor",
+          "currency"
+        ],
+        "properties": {
+          "accountId": {
+            "type": "string",
+            "format": "uuid",
+            "example": "4d56c38a-ff7b-4c91-83e0-2c8da4606720"
+          },
+          "amountMinor": {
+            "type": "integer",
+            "format": "int64",
+            "minimum": 1,
+            "maximum": 9000000000000000,
+            "example": 2500
+          },
+          "currency": {
+            "type": "string",
+            "enum": [
+              "USD",
+              "EUR",
+              "JPY",
+              "KWD"
+            ],
+            "example": "USD"
+          }
+        }
+      },
+      "Transfer": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "fromAccountId",
+          "toAccountId",
+          "amountMinor",
+          "currency"
+        ],
+        "properties": {
+          "fromAccountId": {
+            "type": "string",
+            "format": "uuid",
+            "example": "4d56c38a-ff7b-4c91-83e0-2c8da4606720"
+          },
+          "toAccountId": {
+            "type": "string",
+            "format": "uuid",
+            "example": "4d56c38a-ff7b-4c91-83e0-2c8da4606720"
+          },
+          "amountMinor": {
+            "type": "integer",
+            "format": "int64",
+            "minimum": 1,
+            "maximum": 9000000000000000,
+            "example": 2500
+          },
+          "currency": {
+            "type": "string",
+            "enum": [
+              "USD",
+              "EUR",
+              "JPY",
+              "KWD"
+            ],
+            "example": "USD"
+          }
+        }
+      },
+      "PlaceHold": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "accountId",
+          "amountMinor",
+          "currency",
+          "expiresAt"
+        ],
+        "properties": {
+          "accountId": {
+            "type": "string",
+            "format": "uuid",
+            "example": "4d56c38a-ff7b-4c91-83e0-2c8da4606720"
+          },
+          "amountMinor": {
+            "type": "integer",
+            "format": "int64",
+            "minimum": 1,
+            "maximum": 9000000000000000,
+            "example": 2500
+          },
+          "currency": {
+            "type": "string",
+            "enum": [
+              "USD",
+              "EUR",
+              "JPY",
+              "KWD"
+            ],
+            "example": "USD"
+          },
+          "expiresAt": {
+            "type": "string",
+            "format": "date-time",
+            "example": "2026-12-25T12:00:00Z",
+            "description": "Future ISO instant within 30 days. Stored and compared at millisecond precision."
+          }
+        }
+      },
+      "Capture": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "toAccountId"
+        ],
+        "properties": {
+          "toAccountId": {
+            "type": "string",
+            "format": "uuid",
+            "example": "4d56c38a-ff7b-4c91-83e0-2c8da4606720"
+          }
+        }
+      },
+      "Wallet": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "id",
+          "currency",
+          "status",
+          "postedMinor",
+          "heldMinor",
+          "availableMinor"
+        ],
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "example": "4d56c38a-ff7b-4c91-83e0-2c8da4606720"
+          },
+          "currency": {
+            "type": "string",
+            "enum": [
+              "USD",
+              "EUR",
+              "JPY",
+              "KWD"
+            ],
+            "example": "USD"
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "ACTIVE",
+              "FROZEN"
+            ]
+          },
+          "postedMinor": {
+            "type": "integer",
+            "format": "int64",
+            "minimum": 0
+          },
+          "heldMinor": {
+            "type": "integer",
+            "format": "int64",
+            "minimum": 0
+          },
+          "availableMinor": {
+            "type": "integer",
+            "format": "int64",
+            "minimum": 0
+          }
+        }
+      },
+      "Posting": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "accountId",
+          "side",
+          "amountMinor",
+          "currency"
+        ],
+        "properties": {
+          "accountId": {
+            "type": "string",
+            "format": "uuid",
+            "example": "4d56c38a-ff7b-4c91-83e0-2c8da4606720"
+          },
+          "side": {
+            "type": "string",
+            "enum": [
+              "DEBIT",
+              "CREDIT"
+            ]
+          },
+          "amountMinor": {
+            "type": "integer",
+            "format": "int64",
+            "minimum": 1,
+            "maximum": 9000000000000000,
+            "example": 2500
+          },
+          "currency": {
+            "type": "string",
+            "enum": [
+              "USD",
+              "EUR",
+              "JPY",
+              "KWD"
+            ],
+            "example": "USD"
+          }
+        }
+      },
+      "Transaction": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "id",
+          "type",
+          "occurredAt",
+          "requestId",
+          "reverses",
+          "entries"
+        ],
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "example": "4d56c38a-ff7b-4c91-83e0-2c8da4606720"
+          },
+          "type": {
+            "type": "string",
+            "enum": [
+              "FUNDING",
+              "TRANSFER",
+              "CAPTURE",
+              "REVERSAL"
+            ]
+          },
+          "occurredAt": {
+            "type": "string",
+            "format": "date-time",
+            "example": "2026-12-25T12:00:00Z"
+          },
+          "requestId": {
+            "type": "string",
+            "format": "uuid",
+            "example": "4d56c38a-ff7b-4c91-83e0-2c8da4606720"
+          },
+          "reverses": {
+            "type": "string",
+            "format": "uuid",
+            "example": "4d56c38a-ff7b-4c91-83e0-2c8da4606720",
+            "nullable": true
+          },
+          "entries": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Posting"
+            },
+            "minItems": 2
+          }
+        }
+      },
+      "HistoryItem": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "sequence",
+          "journalId",
+          "side",
+          "amountMinor",
+          "currency"
+        ],
+        "properties": {
+          "sequence": {
+            "type": "integer",
+            "format": "int64",
+            "minimum": 1
+          },
+          "journalId": {
+            "type": "string",
+            "format": "uuid",
+            "example": "4d56c38a-ff7b-4c91-83e0-2c8da4606720"
+          },
+          "side": {
+            "type": "string",
+            "enum": [
+              "DEBIT",
+              "CREDIT"
+            ]
+          },
+          "amountMinor": {
+            "type": "integer",
+            "format": "int64",
+            "minimum": 1,
+            "maximum": 9000000000000000,
+            "example": 2500
+          },
+          "currency": {
+            "type": "string",
+            "enum": [
+              "USD",
+              "EUR",
+              "JPY",
+              "KWD"
+            ],
+            "example": "USD"
+          }
+        }
+      },
+      "HistoryPage": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "entries",
+          "nextBefore"
+        ],
+        "properties": {
+          "entries": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/HistoryItem"
+            }
+          },
+          "nextBefore": {
+            "type": "integer",
+            "format": "int64",
+            "nullable": true,
+            "minimum": 1
+          }
+        }
+      },
+      "Hold": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "id",
+          "accountId",
+          "currency",
+          "amountMinor",
+          "remainingMinor",
+          "status",
+          "expiresAt",
+          "captureId"
+        ],
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "example": "4d56c38a-ff7b-4c91-83e0-2c8da4606720"
+          },
+          "accountId": {
+            "type": "string",
+            "format": "uuid",
+            "example": "4d56c38a-ff7b-4c91-83e0-2c8da4606720"
+          },
+          "currency": {
+            "type": "string",
+            "enum": [
+              "USD",
+              "EUR",
+              "JPY",
+              "KWD"
+            ],
+            "example": "USD"
+          },
+          "amountMinor": {
+            "type": "integer",
+            "format": "int64",
+            "minimum": 1,
+            "maximum": 9000000000000000,
+            "example": 2500
+          },
+          "remainingMinor": {
+            "type": "integer",
+            "format": "int64",
+            "minimum": 0
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "ACTIVE",
+              "CAPTURED",
+              "RELEASED",
+              "EXPIRED"
+            ]
+          },
+          "expiresAt": {
+            "type": "string",
+            "format": "date-time",
+            "example": "2026-12-25T12:00:00Z"
+          },
+          "captureId": {
+            "type": "string",
+            "format": "uuid",
+            "example": "4d56c38a-ff7b-4c91-83e0-2c8da4606720",
+            "nullable": true
+          }
+        }
+      },
+      "Mismatch": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "accountId",
+          "currency",
+          "postedMinor",
+          "journalMinor",
+          "heldMinor",
+          "activeHoldsMinor"
+        ],
+        "properties": {
+          "accountId": {
+            "type": "string",
+            "format": "uuid",
+            "example": "4d56c38a-ff7b-4c91-83e0-2c8da4606720"
+          },
+          "currency": {
+            "type": "string",
+            "enum": [
+              "USD",
+              "EUR",
+              "JPY",
+              "KWD"
+            ],
+            "example": "USD"
+          },
+          "postedMinor": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "journalMinor": {
+            "type": "integer"
+          },
+          "heldMinor": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "activeHoldsMinor": {
+            "type": "integer"
+          }
+        }
+      },
+      "Reconciliation": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "mismatchCount",
+          "mismatches"
+        ],
+        "properties": {
+          "mismatchCount": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "mismatches": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Mismatch"
+            }
+          }
+        }
+      },
+      "Problem": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "type",
+          "title",
+          "status",
+          "detail",
+          "instance",
+          "code",
+          "requestId"
+        ],
+        "properties": {
+          "type": {
+            "type": "string",
+            "format": "uri"
+          },
+          "title": {
+            "type": "string"
+          },
+          "status": {
+            "type": "integer"
+          },
+          "detail": {
+            "type": "string"
+          },
+          "instance": {
+            "type": "string",
+            "format": "uri-reference"
+          },
+          "code": {
+            "type": "string"
+          },
+          "requestId": {
+            "type": "string",
+            "format": "uuid",
+            "example": "4d56c38a-ff7b-4c91-83e0-2c8da4606720"
+          }
+        }
+      },
+      "Health": {
+        "type": "object",
+        "required": [
+          "status"
+        ],
+        "properties": {
+          "status": {
+            "type": "string",
+            "enum": [
+              "UP",
+              "DOWN",
+              "OUT_OF_SERVICE",
+              "UNKNOWN"
+            ]
+          }
+        },
+        "additionalProperties": true
+      }
+    }
+  }
+}

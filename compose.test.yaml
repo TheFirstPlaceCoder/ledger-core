@@ -1,0 +1,51 @@
+name: ledgercore-test
+services:
+  db:
+    image: postgres:17.10
+    environment:
+      POSTGRES_DB: ledger_tests
+      POSTGRES_USER: ledger
+      POSTGRES_PASSWORD: ledger-test-only
+    tmpfs: /var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ledger -d ledger_tests"]
+      interval: 2s
+      timeout: 3s
+      retries: 20
+  kafka:
+    image: apache/kafka:4.1.2
+    environment:
+      CLUSTER_ID: MkU3OEVBNTcwNTJENDM2Qk
+      KAFKA_NODE_ID: 1
+      KAFKA_PROCESS_ROLES: broker,controller
+      KAFKA_CONTROLLER_QUORUM_VOTERS: 1@kafka:29093
+      KAFKA_CONTROLLER_LISTENER_NAMES: CONTROLLER
+      KAFKA_LISTENERS: PLAINTEXT://:9092,CONTROLLER://:29093
+      KAFKA_ADVERTISED_LISTENERS: PLAINTEXT://kafka:9092
+      KAFKA_LISTENER_SECURITY_PROTOCOL_MAP: PLAINTEXT:PLAINTEXT,CONTROLLER:PLAINTEXT
+      KAFKA_LOG_DIRS: /var/lib/kafka/data
+      KAFKA_OFFSETS_TOPIC_REPLICATION_FACTOR: 1
+      KAFKA_GROUP_INITIAL_REBALANCE_DELAY_MS: 0
+      KAFKA_AUTO_CREATE_TOPICS_ENABLE: "false"
+    tmpfs: /var/lib/kafka/data:uid=1000,gid=1000,mode=0700
+    healthcheck:
+      test: ["CMD", "/opt/kafka/bin/kafka-topics.sh", "--bootstrap-server", "localhost:9092", "--list"]
+      interval: 5s
+      timeout: 25s
+      retries: 18
+  tests:
+    build:
+      context: .
+      dockerfile: Dockerfile.test
+    environment:
+      LEDGER_TEST_JDBC_URL: jdbc:postgresql://db:5432/ledger_tests
+      LEDGER_TEST_DB_USER: ledger
+      LEDGER_TEST_DB_PASSWORD: ledger-test-only
+      LEDGER_TEST_KAFKA: kafka:9092
+    volumes:
+      - ./test-reports/container:/reports
+    depends_on:
+      db:
+        condition: service_healthy
+      kafka:
+        condition: service_healthy
